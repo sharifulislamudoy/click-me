@@ -1,0 +1,823 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Catch Me If You Can 😏</title>
+<link href="https://fonts.googleapis.com/css2?family=Bangers&family=Nunito:wght@400;700;900&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg: #0d0d1a;
+    --neon1: #ff2d78;
+    --neon2: #00f5ff;
+    --neon3: #aaff00;
+    --yellow: #ffe600;
+    --card: rgba(255,255,255,0.05);
+  }
+
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+
+  body {
+    font-family: 'Nunito', sans-serif;
+    background: var(--bg);
+    color: #fff;
+    height: 100vh;
+    overflow: hidden;
+    transition: background 0.3s ease;
+    cursor: none;
+  }
+
+  /* CUSTOM CURSOR */
+  #cursor {
+    width: 28px; height: 28px;
+    border: 2.5px solid var(--neon2);
+    border-radius: 50%;
+    position: fixed;
+    pointer-events: none;
+    z-index: 9999;
+    transform: translate(-50%, -50%);
+    transition: transform 0.08s ease, border-color 0.2s;
+    mix-blend-mode: difference;
+  }
+  #cursor::after {
+    content: '';
+    width: 6px; height: 6px;
+    background: var(--neon2);
+    border-radius: 50%;
+    position: absolute;
+    top: 50%; left: 50%;
+    transform: translate(-50%,-50%);
+  }
+
+  /* GRID BACKGROUND */
+  body::before {
+    content: '';
+    position: fixed; inset: 0;
+    background-image:
+      linear-gradient(rgba(0,245,255,0.04) 1px, transparent 1px),
+      linear-gradient(90deg, rgba(0,245,255,0.04) 1px, transparent 1px);
+    background-size: 44px 44px;
+    pointer-events: none;
+    z-index: 0;
+  }
+
+  /* HUD TOP BAR */
+  #hud {
+    position: fixed;
+    top: 0; left: 0; right: 0;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 14px 30px;
+    background: rgba(0,0,0,0.55);
+    backdrop-filter: blur(12px);
+    border-bottom: 1px solid rgba(0,245,255,0.12);
+    z-index: 100;
+    gap: 12px;
+  }
+
+  #hud .game-title {
+    font-family: 'Bangers', cursive;
+    font-size: 1.7rem;
+    letter-spacing: 2px;
+    color: var(--neon2);
+    text-shadow: 0 0 12px var(--neon2);
+  }
+
+  .stat-box {
+    background: var(--card);
+    border: 1px solid rgba(255,255,255,0.1);
+    border-radius: 10px;
+    padding: 6px 16px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    min-width: 70px;
+  }
+  .stat-box .label { font-size: 0.62rem; opacity: 0.55; text-transform: uppercase; letter-spacing: 1px; }
+  .stat-box .value { font-family: 'Bangers', cursive; font-size: 1.4rem; line-height: 1.1; }
+  #score-val { color: var(--neon3); text-shadow: 0 0 8px var(--neon3); }
+  #miss-val  { color: var(--neon1); text-shadow: 0 0 8px var(--neon1); }
+  #level-val { color: var(--yellow); text-shadow: 0 0 8px var(--yellow); }
+
+  /* LEVEL BAR */
+  #level-progress-wrap {
+    position: fixed;
+    bottom: 0; left: 0; right: 0;
+    height: 5px;
+    background: rgba(255,255,255,0.07);
+    z-index: 100;
+  }
+  #level-bar {
+    height: 100%;
+    background: linear-gradient(90deg, var(--neon1), var(--neon2));
+    width: 0%;
+    transition: width 0.4s ease;
+    box-shadow: 0 0 8px var(--neon2);
+  }
+
+  /* THE ESCAPING BUTTON */
+  #catch-btn {
+    position: fixed;
+    font-family: 'Bangers', cursive;
+    font-size: 1.3rem;
+    letter-spacing: 1.5px;
+    padding: 16px 34px;
+    border: none;
+    border-radius: 14px;
+    cursor: none;
+    z-index: 200;
+    transition: left 0.25s cubic-bezier(.23,1.5,.63,.88),
+                top 0.25s cubic-bezier(.23,1.5,.63,.88),
+                transform 0.15s, opacity 0.3s, font-size 0.3s;
+    background: linear-gradient(135deg, var(--neon1), #ff8c00);
+    color: #fff;
+    box-shadow: 0 0 24px rgba(255,45,120,0.6), 0 4px 20px rgba(0,0,0,0.4);
+    user-select: none;
+    white-space: nowrap;
+  }
+  #catch-btn:hover { transform: scale(1.08); }
+  #catch-btn.vanish {
+    opacity: 0;
+    transform: scale(0.4) rotate(20deg);
+    pointer-events: none;
+  }
+
+  /* FAKE BUTTONS */
+  .fake-btn {
+    position: fixed;
+    font-family: 'Bangers', cursive;
+    font-size: 1.15rem;
+    letter-spacing: 1px;
+    padding: 14px 28px;
+    border: none;
+    border-radius: 14px;
+    cursor: none;
+    z-index: 190;
+    opacity: 0.55;
+    filter: blur(0.5px);
+    pointer-events: none;
+    background: linear-gradient(135deg, #444, #222);
+    color: rgba(255,255,255,0.4);
+    box-shadow: 0 0 12px rgba(0,0,0,0.3);
+    transition: opacity 0.3s;
+    user-select: none;
+  }
+
+  /* TOAST MESSAGES */
+  #toast {
+    position: fixed;
+    top: 80px;
+    left: 50%;
+    transform: translateX(-50%) translateY(-20px);
+    background: rgba(0,0,0,0.8);
+    border: 1px solid rgba(255,255,255,0.15);
+    backdrop-filter: blur(10px);
+    border-radius: 100px;
+    padding: 10px 26px;
+    font-size: 1.05rem;
+    font-weight: 700;
+    opacity: 0;
+    transition: opacity 0.25s, transform 0.25s;
+    z-index: 300;
+    white-space: nowrap;
+    pointer-events: none;
+  }
+  #toast.show {
+    opacity: 1;
+    transform: translateX(-50%) translateY(0);
+  }
+
+  /* MEME POPUP */
+  #meme-popup {
+    position: fixed;
+    font-size: 5rem;
+    pointer-events: none;
+    z-index: 400;
+    opacity: 0;
+    transition: opacity 0.2s, transform 0.3s;
+    transform: scale(0.4) rotate(-15deg);
+    filter: drop-shadow(0 0 12px rgba(255,230,0,0.8));
+  }
+  #meme-popup.show {
+    opacity: 1;
+    transform: scale(1) rotate(0deg);
+  }
+
+  /* SCREEN SHAKE */
+  @keyframes shake {
+    0%,100%{transform:translate(0)}
+    10%{transform:translate(-10px,4px)}
+    20%{transform:translate(10px,-6px)}
+    30%{transform:translate(-8px,8px)}
+    40%{transform:translate(8px,-4px)}
+    50%{transform:translate(-6px,6px)}
+    60%{transform:translate(6px,-8px)}
+    70%{transform:translate(-4px,4px)}
+    80%{transform:translate(4px,-4px)}
+    90%{transform:translate(-2px,2px)}
+  }
+  body.shake { animation: shake 0.55s ease; }
+
+  /* WIN / LOSE SCREEN */
+  #end-screen {
+    display: none;
+    position: fixed; inset: 0;
+    background: rgba(0,0,0,0.92);
+    backdrop-filter: blur(18px);
+    z-index: 500;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+    gap: 18px;
+  }
+  #end-screen.active { display: flex; }
+
+  #end-emoji { font-size: 6rem; animation: bounce 0.8s infinite alternate; }
+  @keyframes bounce { from{transform:translateY(0)} to{transform:translateY(-18px)} }
+
+  #end-title {
+    font-family: 'Bangers', cursive;
+    font-size: clamp(2.5rem, 8vw, 5rem);
+    letter-spacing: 3px;
+    line-height: 1;
+  }
+  #end-subtitle {
+    font-size: 1.15rem;
+    opacity: 0.7;
+    max-width: 380px;
+    line-height: 1.5;
+  }
+  #prank-msg {
+    font-size: 0.88rem;
+    opacity: 0.45;
+    font-style: italic;
+    margin-top: 4px;
+  }
+  #restart-btn {
+    font-family: 'Bangers', cursive;
+    font-size: 1.5rem;
+    letter-spacing: 2px;
+    padding: 14px 44px;
+    background: linear-gradient(135deg, var(--neon2), #0099cc);
+    color: #000;
+    border: none;
+    border-radius: 14px;
+    cursor: pointer;
+    margin-top: 10px;
+    box-shadow: 0 0 24px rgba(0,245,255,0.5);
+    transition: transform 0.15s, box-shadow 0.15s;
+  }
+  #restart-btn:hover {
+    transform: scale(1.07);
+    box-shadow: 0 0 36px rgba(0,245,255,0.7);
+  }
+
+  /* STARS CONFETTI */
+  .confetti {
+    position: fixed;
+    width: 10px; height: 10px;
+    border-radius: 2px;
+    pointer-events: none;
+    z-index: 490;
+    animation: fall 1.8s ease-in forwards;
+  }
+  @keyframes fall {
+    0%  { opacity: 1; transform: translateY(0) rotate(0deg); }
+    100%{ opacity: 0; transform: translateY(100vh) rotate(720deg); }
+  }
+
+  /* START SCREEN */
+  #start-screen {
+    position: fixed; inset: 0;
+    background: var(--bg);
+    z-index: 600;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 20px;
+    text-align: center;
+    padding: 20px;
+  }
+  #start-screen h1 {
+    font-family: 'Bangers', cursive;
+    font-size: clamp(3rem, 10vw, 6rem);
+    letter-spacing: 4px;
+    line-height: 1.1;
+    background: linear-gradient(135deg, var(--neon1), var(--neon2), var(--neon3));
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+    background-clip: text;
+    text-shadow: none;
+    filter: drop-shadow(0 0 20px rgba(0,245,255,0.4));
+  }
+  #start-screen p {
+    font-size: 1.05rem;
+    opacity: 0.7;
+    max-width: 400px;
+    line-height: 1.6;
+  }
+  .rules {
+    background: var(--card);
+    border: 1px solid rgba(255,255,255,0.1);
+    border-radius: 14px;
+    padding: 18px 28px;
+    text-align: left;
+    max-width: 340px;
+    line-height: 2;
+    font-size: 0.95rem;
+  }
+  .rules span { font-weight: 900; }
+  #play-btn {
+    font-family: 'Bangers', cursive;
+    font-size: 1.8rem;
+    letter-spacing: 3px;
+    padding: 16px 52px;
+    background: linear-gradient(135deg, var(--neon1), #ff8c00);
+    color: #fff;
+    border: none;
+    border-radius: 16px;
+    cursor: pointer;
+    box-shadow: 0 0 30px rgba(255,45,120,0.6);
+    transition: transform 0.15s;
+    animation: pulse-glow 2s infinite;
+  }
+  #play-btn:hover { transform: scale(1.08); }
+  @keyframes pulse-glow {
+    0%,100%{ box-shadow: 0 0 30px rgba(255,45,120,0.6); }
+    50%    { box-shadow: 0 0 50px rgba(255,45,120,0.9), 0 0 80px rgba(255,45,120,0.3); }
+  }
+
+  /* FAKE LOADING */
+  #fake-loader {
+    display: none;
+    position: fixed; inset: 0;
+    background: #000;
+    z-index: 700;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 20px;
+  }
+  #fake-loader.active { display: flex; }
+  #loader-text {
+    font-family: 'Bangers', cursive;
+    font-size: 1.8rem;
+    letter-spacing: 2px;
+    color: var(--neon2);
+    text-shadow: 0 0 16px var(--neon2);
+  }
+  #loader-bar-wrap {
+    width: 280px; height: 10px;
+    background: rgba(255,255,255,0.1);
+    border-radius: 100px;
+    overflow: hidden;
+  }
+  #loader-bar {
+    height: 100%;
+    width: 0;
+    background: linear-gradient(90deg, var(--neon1), var(--neon2));
+    border-radius: 100px;
+    transition: width 0.1s linear;
+    box-shadow: 0 0 12px var(--neon2);
+  }
+  #loader-subtext {
+    font-size: 0.85rem;
+    opacity: 0.5;
+    font-style: italic;
+  }
+</style>
+</head>
+<body>
+
+<div id="cursor"></div>
+
+<!-- START SCREEN -->
+<div id="start-screen">
+  <h1>Catch Me<br>If You Can!</h1>
+  <p>A button is on the loose. Can you actually catch it? 😏</p>
+  <div class="rules">
+    🎯 <span>Click the button</span> 3 times to WIN<br>
+    💨 Miss <span>10 times</span> and you LOSE<br>
+    🔥 3 levels — it gets sneakier<br>
+    🃏 Fake buttons will try to fool you
+  </div>
+  <button id="play-btn" onclick="startFakeLoader()">LET'S GO 🚀</button>
+</div>
+
+<!-- FAKE LOADER -->
+<div id="fake-loader">
+  <div id="loader-text">Calculating your skills... 🤔</div>
+  <div id="loader-bar-wrap"><div id="loader-bar"></div></div>
+  <div id="loader-subtext">Measuring reflexes... please hold 😂</div>
+</div>
+
+<!-- HUD -->
+<div id="hud">
+  <div class="game-title">🎮 CatchMe!</div>
+  <div style="display:flex;gap:10px">
+    <div class="stat-box"><span class="label">Hits</span><span class="value" id="score-val">0</span></div>
+    <div class="stat-box"><span class="label">Miss</span><span class="value" id="miss-val">0</span></div>
+    <div class="stat-box"><span class="label">Level</span><span class="value" id="level-val">1</span></div>
+  </div>
+</div>
+
+<!-- TOAST -->
+<div id="toast">Miss! 😜</div>
+
+<!-- MEME POPUP -->
+<div id="meme-popup">🤡</div>
+
+<!-- MAIN GAME AREA -->
+<button id="catch-btn" onclick="buttonClicked()">Click Me 😏</button>
+
+<!-- LEVEL PROGRESS -->
+<div id="level-progress-wrap"><div id="level-bar"></div></div>
+
+<!-- END SCREEN -->
+<div id="end-screen">
+  <div id="end-emoji">🎉</div>
+  <div id="end-title">YOU WIN!</div>
+  <div id="end-subtitle">You actually did it. Respect! 🫡</div>
+  <div id="prank-msg">You wasted 2 minutes of your life 🤡</div>
+  <button id="restart-btn" onclick="restartGame()">PLAY AGAIN 🔄</button>
+</div>
+
+<audio id="bruh-audio" preload="auto">
+  <!-- Inline tone via Web Audio API — no file needed -->
+</audio>
+
+<script>
+  // ─── STATE ────────────────────────────────────────────────
+  let score = 0, miss = 0, level = 1;
+  const WIN_SCORE = 3, MAX_MISS = 10;
+  let gameActive = false;
+  let vanishTimer = null;
+  let gameStartTime = 0;
+
+  const btn       = document.getElementById('catch-btn');
+  const toastEl   = document.getElementById('toast');
+  const memeEl    = document.getElementById('meme-popup');
+  const endScreen = document.getElementById('end-screen');
+  const cursor    = document.getElementById('cursor');
+
+  // ─── CURSOR FOLLOW ────────────────────────────────────────
+  document.addEventListener('mousemove', e => {
+    cursor.style.left = e.clientX + 'px';
+    cursor.style.top  = e.clientY + 'px';
+  });
+
+  // ─── BG COLORS ────────────────────────────────────────────
+  const bgColors = [
+    '#0d0d1a','#0d1a0f','#1a0d14','#0d1419','#160d1a','#1a160d'
+  ];
+
+  // ─── TOAST MESSAGES ───────────────────────────────────────
+  const missMsgs = [
+    "Dhorle dekhai! 😜",
+    "Missed again 😂",
+    "Aro fast hao! 💨",
+    "Too slow 🐢",
+    "Try harder! 😈",
+    "LOL nice try 🤣",
+    "Nope! 🫵",
+    "I'm right here! 👀",
+  ];
+  const hitMsgs = [
+    "GOT IT! 🎯",
+    "Lucky shot! 🍀",
+    "Nice one! ⚡",
+  ];
+
+  // ─── FAKE LOADER ──────────────────────────────────────────
+  function startFakeLoader() {
+    document.getElementById('start-screen').style.display = 'none';
+    const loader = document.getElementById('fake-loader');
+    loader.classList.add('active');
+    const bar = document.getElementById('loader-bar');
+    const texts = [
+      "Calculating your skills... 🤔",
+      "Measuring reflexes... 🧠",
+      "Warming up the button... 🔥",
+      "Almost ready... 😅",
+      "Psych! Starting now! 😂"
+    ];
+    let p = 0;
+    const loaderText = document.getElementById('loader-text');
+    const interval = setInterval(() => {
+      p += Math.random() * 14 + 4;
+      if (p > 100) p = 100;
+      bar.style.width = p + '%';
+      loaderText.textContent = texts[Math.min(Math.floor(p / 20), texts.length - 1)];
+      if (p >= 100) {
+        clearInterval(interval);
+        setTimeout(() => {
+          loader.classList.remove('active');
+          initGame();
+        }, 700);
+      }
+    }, 120);
+  }
+
+  // ─── INIT GAME ────────────────────────────────────────────
+  function initGame() {
+    score = 0; miss = 0; level = 1;
+    gameActive = true;
+    gameStartTime = Date.now();
+    updateHUD();
+    spawnFakes();
+    placeButtonRandom(false);
+    startVanishCycle();
+  }
+
+  // ─── PLACE BUTTON RANDOM ──────────────────────────────────
+  function placeButtonRandom(fromEscape) {
+    const margin = 80;
+    const hudH   = 70;
+    const bw = btn.offsetWidth  || 160;
+    const bh = btn.offsetHeight || 55;
+    const maxX = window.innerWidth  - bw - margin;
+    const maxY = window.innerHeight - bh - margin;
+    const x = margin + Math.random() * maxX;
+    const y = hudH + margin + Math.random() * (maxY - hudH - margin);
+    btn.style.left = x + 'px';
+    btn.style.top  = y + 'px';
+    if (fromEscape) {
+      randomBg();
+      if (level >= 3) showMeme();
+    }
+  }
+
+  // ─── ESCAPE ON HOVER ──────────────────────────────────────
+  btn.addEventListener('mouseenter', () => {
+    if (!gameActive) return;
+    placeButtonRandom(true);
+    missOccurred();
+  });
+
+  // ─── MISS OCCURRED ────────────────────────────────────────
+  function missOccurred() {
+    miss++;
+    updateHUD();
+    showToast(missMsgs[Math.floor(Math.random() * missMsgs.length)], '#ff2d78');
+    if (miss % 5 === 0) shakeScreen();
+    if (miss >= MAX_MISS) { endGame(false); return; }
+    updateLevel();
+    updateButtonStyle();
+  }
+
+  // ─── BUTTON CLICKED ───────────────────────────────────────
+  function buttonClicked() {
+    if (!gameActive) return;
+    score++;
+    updateHUD();
+    showToast(hitMsgs[Math.floor(Math.random() * hitMsgs.length)], '#aaff00');
+    playPing();
+    spawnConfetti();
+    if (score >= WIN_SCORE) { endGame(true); return; }
+    placeButtonRandom(false);
+    updateLevel();
+    updateButtonStyle();
+  }
+
+  // ─── LEVEL LOGIC ──────────────────────────────────────────
+  function updateLevel() {
+    const oldLevel = level;
+    if (miss >= 7 || score >= 2) level = 3;
+    else if (miss >= 4 || score >= 1) level = 2;
+    else level = 1;
+
+    if (level !== oldLevel) {
+      showToast(`LEVEL ${level} 🔥 — It's ${['','','faster!','tiny! 😈'][level]}`, '#ffe600');
+    }
+    document.getElementById('level-val').textContent = level;
+
+    // progress bar based on miss progress
+    const pct = (miss / MAX_MISS) * 100;
+    document.getElementById('level-bar').style.width = pct + '%';
+  }
+
+  // ─── BUTTON STYLE PER LEVEL ───────────────────────────────
+  function updateButtonStyle() {
+    const speed = [null, '0.25s', '0.13s', '0.07s'][level];
+    btn.style.transition = `left ${speed} cubic-bezier(.23,1.5,.63,.88), top ${speed} cubic-bezier(.23,1.5,.63,.88), transform 0.15s, opacity 0.3s, font-size 0.3s`;
+
+    if (level === 3) {
+      btn.style.fontSize = '0.75rem';
+      btn.style.padding  = '9px 18px';
+      btn.textContent    = 'Find me 😈';
+    } else if (level === 2) {
+      btn.style.fontSize = '1.1rem';
+      btn.style.padding  = '14px 28px';
+      btn.textContent    = 'Catch me! 😂';
+    } else {
+      btn.style.fontSize = '1.3rem';
+      btn.style.padding  = '16px 34px';
+      btn.textContent    = 'Click Me 😏';
+    }
+  }
+
+  // ─── VANISH + REAPPEAR ────────────────────────────────────
+  function startVanishCycle() {
+    if (vanishTimer) clearTimeout(vanishTimer);
+    function cycle() {
+      if (!gameActive) return;
+      const delay = 4000 + Math.random() * 5000;
+      vanishTimer = setTimeout(() => {
+        if (!gameActive) return;
+        btn.classList.add('vanish');
+        showToast("Where'd I go? 👀", '#00f5ff');
+        setTimeout(() => {
+          if (!gameActive) return;
+          btn.classList.remove('vanish');
+          placeButtonRandom(false);
+          cycle();
+        }, 900 + Math.random() * 600);
+      }, delay);
+    }
+    cycle();
+  }
+
+  // ─── FAKE BUTTONS ─────────────────────────────────────────
+  function spawnFakes() {
+    document.querySelectorAll('.fake-btn').forEach(f => f.remove());
+    const labels = ["Click Me 😏","Catch me! 😂","Try me 😶","I'm real 🤥"];
+    for (let i = 0; i < 3; i++) {
+      const f = document.createElement('div');
+      f.className = 'fake-btn';
+      f.textContent = labels[i % labels.length];
+      const x = Math.random() * (window.innerWidth - 160);
+      const y = 80 + Math.random() * (window.innerHeight - 160);
+      f.style.left = x + 'px';
+      f.style.top  = y + 'px';
+      // drift animation
+      f.style.animation = `drift${i} ${6 + i * 2}s infinite alternate ease-in-out`;
+      document.body.appendChild(f);
+    }
+
+    // drift keyframes
+    const style = document.createElement('style');
+    style.textContent = `
+      @keyframes drift0 { from{transform:translate(0,0)} to{transform:translate(30px,20px)} }
+      @keyframes drift1 { from{transform:translate(0,0)} to{transform:translate(-20px,30px)} }
+      @keyframes drift2 { from{transform:translate(0,0)} to{transform:translate(25px,-20px)} }
+    `;
+    document.head.appendChild(style);
+  }
+
+  // ─── TOAST ────────────────────────────────────────────────
+  let toastTimer;
+  function showToast(msg, color = '#fff') {
+    toastEl.textContent = msg;
+    toastEl.style.color = color;
+    toastEl.classList.add('show');
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => toastEl.classList.remove('show'), 1600);
+  }
+
+  // ─── MEME POPUP ───────────────────────────────────────────
+  const memes = ['🤡','😤','💀','🫵😂','🐢','👻'];
+  function showMeme() {
+    memeEl.textContent = memes[Math.floor(Math.random() * memes.length)];
+    const x = 60 + Math.random() * (window.innerWidth - 160);
+    const y = 80 + Math.random() * (window.innerHeight - 160);
+    memeEl.style.left = x + 'px';
+    memeEl.style.top  = y + 'px';
+    memeEl.classList.add('show');
+    setTimeout(() => memeEl.classList.remove('show'), 900);
+  }
+
+  // ─── SHAKE ────────────────────────────────────────────────
+  function shakeScreen() {
+    document.body.classList.remove('shake');
+    void document.body.offsetWidth;
+    document.body.classList.add('shake');
+    playBruh();
+    setTimeout(() => document.body.classList.remove('shake'), 600);
+  }
+
+  // ─── RANDOM BG ────────────────────────────────────────────
+  function randomBg() {
+    document.body.style.background = bgColors[Math.floor(Math.random() * bgColors.length)];
+  }
+
+  // ─── HUD UPDATE ───────────────────────────────────────────
+  function updateHUD() {
+    document.getElementById('score-val').textContent = score;
+    document.getElementById('miss-val').textContent  = miss;
+    document.getElementById('level-val').textContent = level;
+  }
+
+  // ─── SOUND ────────────────────────────────────────────────
+  const AudioCtx = window.AudioContext || window.webkitAudioContext;
+  let actx;
+  function getACtx() { if (!actx) actx = new AudioCtx(); return actx; }
+
+  function playPing() {
+    try {
+      const ctx = getACtx();
+      const o = ctx.createOscillator();
+      const g = ctx.createGain();
+      o.connect(g); g.connect(ctx.destination);
+      o.frequency.setValueAtTime(880, ctx.currentTime);
+      o.frequency.exponentialRampToValueAtTime(1320, ctx.currentTime + 0.12);
+      g.gain.setValueAtTime(0.25, ctx.currentTime);
+      g.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.3);
+      o.start(); o.stop(ctx.currentTime + 0.3);
+    } catch(e) {}
+  }
+
+  function playBruh() {
+    try {
+      const ctx = getACtx();
+      const o = ctx.createOscillator();
+      const g = ctx.createGain();
+      o.connect(g); g.connect(ctx.destination);
+      o.type = 'sawtooth';
+      o.frequency.setValueAtTime(220, ctx.currentTime);
+      o.frequency.exponentialRampToValueAtTime(80, ctx.currentTime + 0.4);
+      g.gain.setValueAtTime(0.3, ctx.currentTime);
+      g.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.45);
+      o.start(); o.stop(ctx.currentTime + 0.45);
+    } catch(e) {}
+  }
+
+  // ─── CONFETTI ─────────────────────────────────────────────
+  function spawnConfetti() {
+    const colors = ['#ff2d78','#00f5ff','#aaff00','#ffe600','#ff8c00','#cc00ff'];
+    for (let i = 0; i < 30; i++) {
+      const c = document.createElement('div');
+      c.className = 'confetti';
+      c.style.cssText = `
+        left: ${20 + Math.random() * 60}vw;
+        top: -10px;
+        background: ${colors[Math.floor(Math.random() * colors.length)]};
+        width: ${6 + Math.random() * 10}px;
+        height: ${6 + Math.random() * 10}px;
+        animation-delay: ${Math.random() * 0.5}s;
+        animation-duration: ${1.2 + Math.random() * 1.2}s;
+      `;
+      document.body.appendChild(c);
+      setTimeout(() => c.remove(), 2500);
+    }
+  }
+
+  // ─── END GAME ─────────────────────────────────────────────
+  function endGame(won) {
+    gameActive = false;
+    if (vanishTimer) clearTimeout(vanishTimer);
+    btn.style.display = 'none';
+    document.querySelectorAll('.fake-btn').forEach(f => f.remove());
+
+    const elapsed = Math.round((Date.now() - gameStartTime) / 1000);
+    const mins = Math.floor(elapsed / 60);
+    const secs = elapsed % 60;
+    const timeStr = mins > 0 ? `${mins}m ${secs}s` : `${secs}s`;
+
+    if (won) {
+      document.getElementById('end-emoji').textContent = '🏆';
+      document.getElementById('end-title').textContent = 'YOU WIN!';
+      document.getElementById('end-title').style.color = '#aaff00';
+      document.getElementById('end-subtitle').textContent =
+        `You caught the button ${score} times! 🎯 Score: ${score}/3`;
+      document.getElementById('prank-msg').textContent =
+        `You spent ${timeStr} chasing a button. 🤡 Worth it?`;
+      spawnConfetti();
+      setTimeout(spawnConfetti, 400);
+      setTimeout(spawnConfetti, 800);
+    } else {
+      document.getElementById('end-emoji').textContent = '🤡';
+      document.getElementById('end-title').textContent = 'YOU LOSE!';
+      document.getElementById('end-title').style.color = '#ff2d78';
+      document.getElementById('end-subtitle').textContent =
+        `Missed ${miss} times. The button wins. 😂`;
+      document.getElementById('prank-msg').textContent =
+        `You wasted ${timeStr} of your life 🤡 The button is laughing at you.`;
+      shakeScreen();
+    }
+
+    setTimeout(() => endScreen.classList.add('active'), 600);
+  }
+
+  // ─── RESTART ──────────────────────────────────────────────
+  function restartGame() {
+    endScreen.classList.remove('active');
+    btn.style.display = '';
+    document.body.style.background = '#0d0d1a';
+    btn.style.fontSize = '1.3rem';
+    btn.style.padding  = '16px 34px';
+    btn.textContent    = 'Click Me 😏';
+    btn.style.transition = 'left 0.25s cubic-bezier(.23,1.5,.63,.88), top 0.25s cubic-bezier(.23,1.5,.63,.88), transform 0.15s, opacity 0.3s, font-size 0.3s';
+    document.getElementById('level-bar').style.width = '0%';
+    initGame();
+  }
+
+  // ─── RESIZE SAFETY ────────────────────────────────────────
+  window.addEventListener('resize', () => {
+    if (gameActive) placeButtonRandom(false);
+  });
+</script>
+</body>
+</html>
